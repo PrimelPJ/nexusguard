@@ -20,6 +20,8 @@
 
 "use strict";
 
+const { withKeyLock } = require("../keyLock");
+
 class TokenBucket {
   /**
    * @param {object} opts
@@ -47,7 +49,11 @@ class TokenBucket {
    * @param {string} key - Client identifier (IP, user ID, API key, etc.)
    * @returns {Promise<{allowed: boolean, remaining: number, retryAfter: number}>}
    */
-  async check(key) {
+  check(key) {
+    return withKeyLock(`${this.name}:${key}`, () => this._check(key));
+  }
+
+  async _check(key) {
     const storeKey = `tb:${key}`;
     const now = Date.now() / 1000; // seconds with fractional part
 

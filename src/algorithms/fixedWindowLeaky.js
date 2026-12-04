@@ -8,6 +8,8 @@
 
 "use strict";
 
+const { withKeyLock } = require("../keyLock");
+
 class FixedWindow {
   constructor({ limit, windowMs }, store) {
     this.limit = limit;
@@ -16,7 +18,11 @@ class FixedWindow {
     this.name = "fixed_window";
   }
 
-  async check(key) {
+  check(key) {
+    return withKeyLock(`${this.name}:${key}`, () => this._check(key));
+  }
+
+  async _check(key) {
     const now = Date.now();
     const window = Math.floor(now / this.windowMs);
     const storeKey = `fw:${key}:${window}`;
@@ -79,7 +85,11 @@ class LeakyBucket {
     this.name = "leaky_bucket";
   }
 
-  async check(key) {
+  check(key) {
+    return withKeyLock(`${this.name}:${key}`, () => this._check(key));
+  }
+
+  async _check(key) {
     const storeKey = `lb:${key}`;
     const now = Date.now();
 
