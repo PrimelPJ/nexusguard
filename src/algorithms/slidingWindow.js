@@ -26,6 +26,8 @@
 
 "use strict";
 
+const { withKeyLock } = require("../keyLock");
+
 class SlidingWindowCounter {
   /**
    * @param {object} opts
@@ -43,7 +45,11 @@ class SlidingWindowCounter {
     this.name = "sliding_window_counter";
   }
 
-  async check(key) {
+  check(key) {
+    return withKeyLock(`${this.name}:${key}`, () => this._check(key));
+  }
+
+  async _check(key) {
     const now = Date.now();
     const currentWindow = Math.floor(now / this.windowMs);
     const prevWindow = currentWindow - 1;
