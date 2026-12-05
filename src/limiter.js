@@ -175,7 +175,16 @@ function createMultiGuard(rules) {
       return async (req, res, next) => {
         for (const guard of guards) {
           const key = await guard.keyGenerator(req);
-          const result = await guard._algo.check(key);
+
+          let result;
+          try {
+            result = await guard._algo.check(key);
+          } catch (err) {
+            // Store failure → fail open for this rule, same as a single guard
+            console.error("[NexusGuard] Store error — failing open:", err.message);
+            guard._metrics.errors++;
+            continue;
+          }
 
           if (!result.allowed) {
             res.setHeader("X-RateLimit-Violated-Rule", guard.algorithm);
