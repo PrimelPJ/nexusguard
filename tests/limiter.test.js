@@ -156,6 +156,40 @@ describe("createMultiGuard", () => {
   });
 });
 
+describe("createMultiGuard store errors", () => {
+  const brokenStore = {
+    get: async () => { throw new Error("redis down"); },
+    set: async () => { throw new Error("redis down"); },
+    del: async () => {},
+    incr: async () => { throw new Error("redis down"); },
+  };
+
+  test("fails open like a single guard when the store throws", async () => {
+    const errSpy = jest.spyOn(console, "error").mockImplementation(() => {});
+    const multi = createMultiGuard([
+      { algorithm: "fixed_window", limit: { limit: 5, windowMs: 60_000 }, store: brokenStore },
+    ]);
+    const { res, next } = await run(multi.middleware());
+    expect(next).toHaveBeenCalledTimes(1);
+    expect(res.statusCode).toBe(200);
+    errSpy.mockRestore();
+  });
+
+  test("still enforces the other rules when one store is down", async () => {
+    const errSpy = jest.spyOn(console, "error").mockImplementation(() => {});
+    const multi = createMultiGuard([
+      { algorithm: "fixed_window", limit: { limit: 5, windowMs: 60_000 }, store: brokenStore },
+      { algorithm: "fixed_window", limit: { limit: 1, windowMs: 60_000 } },
+    ]);
+    const mw = multi.middleware();
+    await run(mw);
+    const { res, next } = await run(mw);
+    expect(next).not.toHaveBeenCalled();
+    expect(res.statusCode).toBe(429);
+    errSpy.mockRestore();
+  });
+});
+
 describe("TRUSTED_PROXY_HEADERS", () => {
   test("includes the App Engine client IP header", () => {
     expect(TRUSTED_PROXY_HEADERS).toContain("x-appengine-user-ip");
