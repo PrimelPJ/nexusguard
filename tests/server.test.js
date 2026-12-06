@@ -36,9 +36,35 @@ describe("demo server", () => {
     expect(statuses[5]).toBe(429);
   });
 
-  test("admin reset echoes the decoded key", async () => {
-    const res = await request(app).post("/admin/reset/" + encodeURIComponent("::ffff:127.0.0.1"));
-    expect(res.body).toEqual({ reset: "::ffff:127.0.0.1" });
+  describe("admin reset", () => {
+    const key = encodeURIComponent("::ffff:127.0.0.1");
+    afterEach(() => delete process.env.ADMIN_TOKEN);
+
+    test("is disabled when ADMIN_TOKEN is not set", async () => {
+      const res = await request(app).post("/admin/reset/" + key);
+      expect(res.status).toBe(503);
+    });
+
+    test("rejects a missing or wrong token", async () => {
+      process.env.ADMIN_TOKEN = "s3cret";
+      expect((await request(app).post("/admin/reset/" + key)).status).toBe(401);
+      const bad = await request(app).post("/admin/reset/" + key).set("Authorization", "Bearer nope");
+      expect(bad.status).toBe(401);
+    });
+
+    test("resets and echoes the decoded key with the right token", async () => {
+      process.env.ADMIN_TOKEN = "s3cret";
+      const res = await request(app).post("/admin/reset/" + key).set("Authorization", "Bearer s3cret");
+      expect(res.status).toBe(200);
+      expect(res.body).toEqual({ reset: "::ffff:127.0.0.1" });
+    });
+
+    test("a key with a literal percent sign does not crash", async () => {
+      process.env.ADMIN_TOKEN = "s3cret";
+      const res = await request(app).post("/admin/reset/" + encodeURIComponent("100%")).set("Authorization", "Bearer s3cret");
+      expect(res.status).toBe(200);
+      expect(res.body).toEqual({ reset: "100%" });
+    });
   });
 
   test("guard metrics and Prometheus endpoint", async () => {
