@@ -13,6 +13,7 @@
 const http = require("http");
 const express = require("express");
 const path = require("path");
+const crypto = require("crypto");
 const WebSocket = require("ws");
 const client = require("prom-client");
 
@@ -125,17 +126,36 @@ app.post("/api/strict", strictGuard.middleware(), (req, res) => {
   res.json({ message: "✓ Passed all rate limit rules", time: Date.now() });
 });
 
-// Admin reset
-app.post("/admin/reset/:key", (req, res) => {
-  const key = decodeURIComponent(req.params.key);
+// Admin reset. Disabled unless ADMIN_TOKEN is set, and needs it as a Bearer token.
+function requireAdmin(req, res, next) {
+  const expected = process.env.ADMIN_TOKEN;
+  if (!expected) {
+    return res.status(503).json({ error: "Admin API disabled: set ADMIN_TOKEN" });
+  }
+  const header = req.headers.authorization || "";
+  const given = header.startsWith("Bearer ") ? header.slice(7) : "";
+  // Hash both sides so the compare is constant time and lengths always match.
+  const a = crypto.createHash("sha256").update(given).digest();
+  const b = crypto.createHash("sha256").update(expected).digest();
+  if (!crypto.timingSafeEqual(a, b)) {
+    return res.status(401).json({ error: "Unauthorized" });
+  }
+  next();
+}
+
+app.post("/admin/reset/:key", requireAdmin, (req, res) => {
+  const key = req.params.key; // Express has already decoded it
   Promise.all([
     slidingGuard.reset(key),
     tokenGuard.reset(key),
     leakyGuard.reset(key),
     fixedGuard.reset(key),
-  ]).then(() => {
-    res.json({ reset: key });
-  });
+  ])
+    .then(() => res.json({ reset: key }))
+    .catch((err) => {
+      console.error("[NexusGuard] Reset failed:", err.message);
+      res.status(500).json({ error: "Reset failed" });
+    });
 });
 
 // Prometheus metrics
