@@ -21,8 +21,8 @@ const ALGORITHMS = {
 
 const DEFAULT_LIMITS = {
   token_bucket:   { capacity: 100, refillRate: 10, refillInterval: 1000 },
-  sliding_window: { max: 100, windowMs: 60000 },
-  fixed_window:   { max: 100, windowMs: 60000 },
+  sliding_window: { limit: 100, windowMs: 60000 },
+  fixed_window:   { limit: 100, windowMs: 60000 },
   leaky_bucket:   { capacity: 100, drainRate: 10, drainInterval: 1000 },
 };
 
