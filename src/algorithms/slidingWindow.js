@@ -27,6 +27,7 @@
 "use strict";
 
 const { withKeyLock } = require("../keyLock");
+const { requirePositive } = require("../validate");
 
 class SlidingWindowCounter {
   /**
@@ -35,9 +36,9 @@ class SlidingWindowCounter {
    * @param {number} opts.windowMs   - Window size in milliseconds
    * @param {object} store
    */
-  constructor({ limit, windowMs }, store) {
-    if (limit <= 0) throw new Error("limit must be > 0");
-    if (windowMs <= 0) throw new Error("windowMs must be > 0");
+  constructor({ limit, windowMs } = {}, store) {
+    requirePositive("limit", limit);
+    requirePositive("windowMs", windowMs);
 
     this.limit = limit;
     this.windowMs = windowMs;

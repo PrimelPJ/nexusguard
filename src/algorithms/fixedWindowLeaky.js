@@ -9,9 +9,12 @@
 "use strict";
 
 const { withKeyLock } = require("../keyLock");
+const { requirePositive } = require("../validate");
 
 class FixedWindow {
-  constructor({ limit, windowMs }, store) {
+  constructor({ limit, windowMs } = {}, store) {
+    requirePositive("limit", limit);
+    requirePositive("windowMs", windowMs);
     this.limit = limit;
     this.windowMs = windowMs;
     this.store = store;
@@ -77,7 +80,9 @@ class LeakyBucket {
    * @param {number} opts.drainRate - Requests drained per second
    * @param {object} store
    */
-  constructor({ capacity, drainRate }, store) {
+  constructor({ capacity, drainRate } = {}, store) {
+    requirePositive("capacity", capacity);
+    requirePositive("drainRate", drainRate);
     this.capacity = capacity;
     this.drainRate = drainRate;        // requests/second drained
     this.drainIntervalMs = 1000 / drainRate;

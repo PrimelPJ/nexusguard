@@ -21,6 +21,7 @@
 "use strict";
 
 const { withKeyLock } = require("../keyLock");
+const { requirePositive } = require("../validate");
 
 class TokenBucket {
   /**
@@ -30,10 +31,10 @@ class TokenBucket {
    * @param {number} [opts.tokensPerReq=1] - Tokens consumed per request
    * @param {object} store                 - Key-value store (MemoryStore or RedisStore)
    */
-  constructor({ capacity, refillRate, tokensPerReq = 1 }, store) {
-    if (capacity <= 0) throw new Error("capacity must be > 0");
-    if (refillRate <= 0) throw new Error("refillRate must be > 0");
-    if (tokensPerReq <= 0) throw new Error("tokensPerReq must be > 0");
+  constructor({ capacity, refillRate, tokensPerReq = 1 } = {}, store) {
+    requirePositive("capacity", capacity);
+    requirePositive("refillRate", refillRate);
+    requirePositive("tokensPerReq", tokensPerReq);
     if (tokensPerReq > capacity) throw new Error("tokensPerReq must not exceed capacity");
 
     this.capacity = capacity;
