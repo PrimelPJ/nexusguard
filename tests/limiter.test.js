@@ -195,3 +195,10 @@ describe("TRUSTED_PROXY_HEADERS", () => {
     expect(TRUSTED_PROXY_HEADERS).toContain("x-appengine-user-ip");
   });
 });
+
+describe("unsupported options", () => {
+  test.each(["skipSuccessfulRequests", "skipStatusCodes"])("%s throws instead of being ignored", (opt) => {
+    const value = opt === "skipStatusCodes" ? [401] : true;
+    expect(() => new NexusGuard({ limit: { limit: 5, windowMs: 1000 }, [opt]: value })).toThrow(/not supported/);
+  });
+});
