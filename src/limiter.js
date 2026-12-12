@@ -60,8 +60,6 @@ const TRUSTED_PROXY_HEADERS = [
 
 const DEFAULT_BURST_MULTIPLIER = 1.5;
 
-const DEFAULT_SKIP_STATUS_CODES = [400, 401, 403, 404, 405, 408];
-
 class NexusGuard {
   /**
    * @param {object} config
@@ -70,15 +68,20 @@ class NexusGuard {
    * @param {object} [config.store]                      - Store instance (default: MemoryStore)
    * @param {Function} [config.keyGenerator]             - (req) => string
    * @param {Function} [config.onBlocked]                - (req, res, result) => void
-   * @param {boolean}  [config.skipSuccessfulRequests]   - Only count failed reqs
-   * @param {number[]} [config.skipStatusCodes]          - Status codes to not count
    */
   constructor(config = {}) {
+    // Requests are counted before the route runs, so the response status is not known yet.
+    // Fail loudly instead of silently counting everything when these are set.
+    for (const opt of ["skipSuccessfulRequests", "skipStatusCodes"]) {
+      if (config[opt] !== undefined) {
+        throw new Error(`${opt} is not supported: every request is counted before the route runs`);
+      }
+    }
+
     this.algorithm = config.algorithm || "sliding_window";
     this.store = config.store || new MemoryStore();
     this.keyGenerator = config.keyGenerator || defaultKeyGenerator;
     this.onBlocked = config.onBlocked || null;
-    this.skipSuccessfulRequests = config.skipSuccessfulRequests || false;
 
     const AlgoClass = ALGORITHMS[this.algorithm];
     if (!AlgoClass) {
@@ -217,4 +220,4 @@ function createMetrics() {
   return { allowed: 0, blocked: 0, errors: 0 };
 }
 
-module.exports = { NexusGuard, createMultiGuard, ALGORITHMS, DEFAULT_LIMITS, DEFAULT_BURST_MULTIPLIER, DEFAULT_SKIP_STATUS_CODES, TRUSTED_PROXY_HEADERS };
+module.exports = { NexusGuard, createMultiGuard, ALGORITHMS, DEFAULT_LIMITS, DEFAULT_BURST_MULTIPLIER, TRUSTED_PROXY_HEADERS };
