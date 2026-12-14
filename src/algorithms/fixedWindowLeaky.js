@@ -112,8 +112,13 @@ class LeakyBucket {
     // Drain the bucket based on elapsed time
     const elapsed = now - lastDrain; // ms
     const drained = Math.floor((elapsed / 1000) * this.drainRate);
-    queue = Math.max(0, queue - drained);
-    lastDrain = now;
+    if (drained > 0) {
+      queue = Math.max(0, queue - drained);
+      // Only move lastDrain forward by the time the drained requests used up,
+      // so the leftover fraction counts towards the next drain.
+      lastDrain += drained * this.drainIntervalMs;
+    }
+    if (queue === 0) lastDrain = now; // an empty bucket has nothing to carry over
 
     if (queue < this.capacity) {
       queue += 1;
