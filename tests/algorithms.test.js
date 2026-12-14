@@ -146,6 +146,28 @@ describe("LeakyBucket", () => {
     expect((await lb.check("u")).allowed).toBe(false);
     store.destroy();
   });
+
+  test("keeps partial drain time between checks", async () => {
+    const store = new MemoryStore();
+    // One request drains every 100ms. Checks come every 90ms, so no single
+    // check sees a full drain interval, but over time the bucket must drain.
+    const lb = new LeakyBucket({ capacity: 3, drainRate: 10 }, store);
+    let now = 1_000_000;
+    const spy = jest.spyOn(Date, "now").mockImplementation(() => now);
+    try {
+      let allowed = 0;
+      for (let i = 0; i < 100; i++) {
+        if ((await lb.check("u")).allowed) allowed++;
+        now += 90;
+      }
+      // 100 checks over 9s drain about 90 requests, so far more than the
+      // capacity of 3 must have been allowed.
+      expect(allowed).toBeGreaterThan(50);
+    } finally {
+      spy.mockRestore();
+      store.destroy();
+    }
+  });
 });
 
 // ---- NexusGuard middleware ----
