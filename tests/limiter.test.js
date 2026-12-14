@@ -111,6 +111,33 @@ describe("NexusGuard middleware", () => {
     expect(next).toHaveBeenCalled(); // different key, separate budget
   });
 
+  test("passes keyGenerator errors to next instead of hanging", async () => {
+    const guard = new NexusGuard({
+      algorithm: "fixed_window",
+      limit: { limit: 1, windowMs: 60_000 },
+      store,
+      keyGenerator: () => { throw new Error("boom"); },
+    });
+    const { res, next } = await run(guard.middleware());
+    expect(next).toHaveBeenCalledTimes(1);
+    expect(next.mock.calls[0][0]).toBeInstanceOf(Error);
+    expect(res.statusCode).toBe(200); // we did not answer ourselves
+  });
+
+  test("multi guard passes keyGenerator errors to next", async () => {
+    const guard = createMultiGuard([
+      {
+        algorithm: "fixed_window",
+        limit: { limit: 1, windowMs: 60_000 },
+        store,
+        keyGenerator: async () => { throw new Error("boom"); },
+      },
+    ]);
+    const { next } = await run(guard.middleware());
+    expect(next).toHaveBeenCalledTimes(1);
+    expect(next.mock.calls[0][0]).toBeInstanceOf(Error);
+  });
+
   test("check and reset work without Express", async () => {
     const guard = new NexusGuard({ algorithm: "fixed_window", limit: { limit: 1, windowMs: 60_000 }, store });
     expect((await guard.check("k")).allowed).toBe(true);
