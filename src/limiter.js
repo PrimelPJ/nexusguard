@@ -100,7 +100,13 @@ class NexusGuard {
    */
   middleware() {
     return async (req, res, next) => {
-      const key = await this.keyGenerator(req);
+      let key;
+      try {
+        key = await this.keyGenerator(req);
+      } catch (err) {
+        // Express 4 ignores the promise we return, so hand the error to next().
+        return next(err);
+      }
 
       let result;
       try {
@@ -177,7 +183,12 @@ function createMultiGuard(rules) {
     middleware() {
       return async (req, res, next) => {
         for (const guard of guards) {
-          const key = await guard.keyGenerator(req);
+          let key;
+          try {
+            key = await guard.keyGenerator(req);
+          } catch (err) {
+            return next(err);
+          }
 
           let result;
           try {
