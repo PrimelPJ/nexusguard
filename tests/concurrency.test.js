@@ -38,3 +38,38 @@ describe("concurrent checks for one key", () => {
     await expect(guard.check("k")).resolves.toMatchObject({ allowed: true });
   });
 });
+
+describe("fixed window with a store that has an atomic increment", () => {
+  function atomicStore() {
+    const counts = new Map();
+    return {
+      counts,
+      get: jest.fn(async () => { throw new Error("get must not be used"); }),
+      set: jest.fn(async () => { throw new Error("set must not be used"); }),
+      del: async (k) => { counts.delete(k); },
+      atomicIncrWithTTL: jest.fn(async (k) => {
+        counts.set(k, (counts.get(k) || 0) + 1);
+        return counts.get(k);
+      }),
+    };
+  }
+
+  test("counts each request with one atomic increment and enforces the limit", async () => {
+    const store = atomicStore();
+    const guard = new NexusGuard({ algorithm: "fixed_window", limit: { limit: 3, windowMs: 60000 }, store });
+    const results = [];
+    for (let i = 0; i < 5; i++) results.push(await guard.check("k"));
+    expect(results.map((r) => r.allowed)).toEqual([true, true, true, false, false]);
+    expect(results.map((r) => r.remaining)).toEqual([2, 1, 0, 0, 0]);
+    expect(store.atomicIncrWithTTL).toHaveBeenCalledTimes(5);
+  });
+
+  test("reset clears the counter", async () => {
+    const store = atomicStore();
+    const guard = new NexusGuard({ algorithm: "fixed_window", limit: { limit: 1, windowMs: 60000 }, store });
+    await guard.check("k");
+    expect((await guard.check("k")).allowed).toBe(false);
+    await guard.reset("k");
+    expect((await guard.check("k")).allowed).toBe(true);
+  });
+});
