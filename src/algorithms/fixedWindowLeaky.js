@@ -30,6 +30,30 @@ class FixedWindow {
     const window = Math.floor(now / this.windowMs);
     const storeKey = `fw:${key}:${window}`;
 
+    // A store that can increment in one step (RedisStore) is used for it, so
+    // several instances sharing the store cannot all read the same count.
+    // The key lock only protects a single process.
+    if (typeof this.store.atomicIncrWithTTL === "function") {
+      const used = await this.store.atomicIncrWithTTL(storeKey, this.windowMs + 1000);
+      const resetAt = (window + 1) * this.windowMs;
+      if (used <= this.limit) {
+        return {
+          allowed: true,
+          remaining: this.limit - used,
+          retryAfter: 0,
+          windowResetAt: resetAt,
+          algorithm: this.name,
+        };
+      }
+      return {
+        allowed: false,
+        remaining: 0,
+        retryAfter: resetAt - now,
+        windowResetAt: resetAt,
+        algorithm: this.name,
+      };
+    }
+
     const data = await this.store.get(storeKey);
     const count = data ? data.count : 0;
 
